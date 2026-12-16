@@ -1,0 +1,1569 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#090d16" />
+  <link rel="manifest" href="/manifest.json" />
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    });
+  }
+</script>
+  <title>ORBIT BEAT - 35곡 난이도별 리듬 게임</title>
+  <style>
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #090d16;
+      color: #f8fafc;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+      touch-action: manipulation;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .hud {
+      position: fixed;
+      top: env(safe-area-inset-top, 12px);
+      left: 0;
+      right: 0;
+      padding: 14px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+      gap: 12px;
+    }
+    .stat-box {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 76px;
+    }
+    .stat-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: #64748b;
+      text-transform: uppercase;
+    }
+    .stat-value {
+      font-size: 24px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+    .stage-pill {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(99, 102, 241, 0.18);
+      border: 1px solid rgba(99, 102, 241, 0.4);
+      color: #a5b4fc;
+      font-size: 11px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      transition: background 0.3s, border-color 0.3s, color 0.3s;
+      white-space: nowrap;
+      max-width: 210px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .stage-pill.fast {
+      background: rgba(244, 63, 94, 0.2);
+      border-color: rgba(244, 63, 94, 0.55);
+      color: #fda4af;
+    }
+    .progress-wrap {
+      flex: 1;
+      max-width: 240px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      padding-top: 2px;
+    }
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+      font-size: 11px;
+      font-weight: 800;
+      color: #94a3b8;
+    }
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(30, 41, 59, 0.9);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #818cf8, #f43f5e);
+      border-radius: 999px;
+      transition: width 0.15s ease-out;
+    }
+    .auth-btn {
+      pointer-events: auto;
+      margin-top: 4px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(99, 102, 241, 0.45);
+      background: rgba(15, 23, 42, 0.85);
+      color: #e2e8f0;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s;
+      max-width: 120px;
+      white-space: nowrap;
+    }
+    .auth-btn:hover {
+      border-color: #818cf8;
+      background: rgba(99, 102, 241, 0.25);
+    }
+    .auth-btn.logged-in {
+      border-color: rgba(16, 185, 129, 0.5);
+      color: #6ee7b7;
+    }
+    .space-prompt {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding-bottom: 72px;
+      background: radial-gradient(circle at center, rgba(9, 13, 22, 0.12) 0%, rgba(9, 13, 22, 0.72) 100%);
+      pointer-events: auto;
+      cursor: pointer;
+      z-index: 15;
+    }
+    .space-prompt.hidden {
+      display: none;
+      pointer-events: none;
+    }
+    .space-box {
+      padding: 16px 26px;
+      border-radius: 18px;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(129, 140, 248, 0.55);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      text-align: center;
+    }
+    .space-box-title {
+      font-size: 16px;
+      font-weight: 900;
+      color: #ffffff;
+      margin-bottom: 4px;
+    }
+    .space-box-sub {
+      font-size: 12px;
+      color: #a5b4fc;
+      font-weight: 700;
+    }
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(9, 13, 22, 0.9);
+      backdrop-filter: blur(10px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 54px 18px 50px;
+      text-align: center;
+      z-index: 20;
+      transition: opacity 0.22s ease;
+      overflow-y: auto;
+    }
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .overlay-top-bar {
+      position: fixed;
+      top: env(safe-area-inset-top, 14px);
+      right: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      z-index: 25;
+    }
+    .title {
+      font-size: clamp(26px, 6vw, 38px);
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      margin: 0;
+      background: linear-gradient(135deg, #f43f5e 0%, #a855f7 50%, #38bdf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .title.clear-title {
+      background: linear-gradient(135deg, #34d399 0%, #38bdf8 50%, #fbbf24 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .subtitle {
+      margin: 4px 0 10px;
+      font-size: 12px;
+      color: #94a3b8;
+      line-height: 1.45;
+      max-width: 440px;
+    }
+    .space-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 8px;
+      background: rgba(99, 102, 241, 0.2);
+      border: 1px solid rgba(99, 102, 241, 0.45);
+      color: #c7d2fe;
+      font-size: 11px;
+      font-weight: 800;
+      margin-top: 4px;
+    }
+    .diff-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      width: 100%;
+      max-width: 450px;
+      margin-bottom: 10px;
+    }
+    .diff-btn {
+      padding: 8px 4px;
+      border-radius: 10px;
+      border: 1px solid #1e293b;
+      background: #0f172a;
+      color: #94a3b8;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .diff-btn:hover {
+      border-color: #334155;
+      color: #e2e8f0;
+    }
+    .diff-btn.active[data-diff="EASY"] {
+      background: rgba(52, 211, 153, 0.2);
+      border-color: #34d399;
+      color: #6ee7b7;
+    }
+    .diff-btn.active[data-diff="NORMAL"] {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: #38bdf8;
+      color: #7dd3fc;
+    }
+    .diff-btn.active[data-diff="HARD"] {
+      background: rgba(251, 191, 36, 0.2);
+      border-color: #fbbf24;
+      color: #fde68a;
+    }
+    .diff-btn.active[data-diff="EXTREME"] {
+      background: rgba(244, 63, 94, 0.22);
+      border-color: #f43f5e;
+      color: #fda4af;
+    }
+    .stage-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+      max-width: 450px;
+      max-height: 280px;
+      overflow-y: auto;
+      padding-right: 4px;
+      margin-bottom: 12px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .stage-list::-webkit-scrollbar {
+      width: 5px;
+    }
+    .stage-list::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 999px;
+    }
+    .stage-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      border-radius: 12px;
+      border: 1px solid #1e293b;
+      background: #0f172a;
+      color: #cbd5e1;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .stage-btn:hover {
+      border-color: #334155;
+    }
+    .stage-btn.active {
+      background: rgba(99, 102, 241, 0.22);
+      border-color: #6366f1;
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(99, 102, 241, 0.25);
+    }
+    .stage-btn.cleared {
+      border-color: rgba(16, 185, 129, 0.45);
+    }
+    .stage-btn.active.cleared {
+      border-color: #34d399;
+      box-shadow: 0 0 18px rgba(52, 211, 153, 0.22);
+    }
+    .stage-info-title {
+      font-size: 12.5px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .clear-badge {
+      font-size: 9px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(16, 185, 129, 0.2);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+    .stage-info-desc {
+      font-size: 10px;
+      color: #94a3b8;
+      display: block;
+      margin-top: 2px;
+    }
+    .stage-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .stage-bpm {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.06);
+      color: #38bdf8;
+    }
+    .stage-prog-text {
+      font-size: 10px;
+      font-weight: 700;
+      color: #94a3b8;
+    }
+    .stage-prog-text.done {
+      color: #34d399;
+    }
+    .play-btn {
+      padding: 12px 36px;
+      border-radius: 999px;
+      border: none;
+      background: linear-gradient(135deg, #f43f5e, #6366f1);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      box-shadow: 0 10px 30px rgba(99, 102, 241, 0.45);
+      transition: transform 0.12s ease;
+      flex-shrink: 0;
+    }
+    .play-btn:active {
+      transform: scale(0.94);
+    }
+    .result-card {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 14px;
+      padding: 10px 14px;
+      margin-bottom: 10px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: 100%;
+      max-width: 450px;
+      flex-shrink: 0;
+    }
+    .result-item span:first-child {
+      display: block;
+      font-size: 9.5px;
+      color: #64748b;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+    .result-item span:last-child {
+      font-size: 18px;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+    .hint {
+      position: fixed;
+      bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: 11px;
+      color: #475569;
+      pointer-events: none;
+      z-index: 25;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.82);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 50;
+    }
+    .modal-backdrop.hidden {
+      display: none;
+    }
+    .modal-box {
+      width: 100%;
+      max-width: 340px;
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 20px;
+      padding: 22px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .modal-header h3 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+    }
+    .close-btn {
+      background: none;
+      border: none;
+      color: #94a3b8;
+      font-size: 20px;
+      cursor: pointer;
+    }
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 12px;
+      text-align: left;
+    }
+    .input-group label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #94a3b8;
+    }
+    .input-group input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 14px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .input-group input:focus {
+      border-color: #6366f1;
+    }
+    .modal-submit {
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+      border: none;
+      background: #6366f1;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+    .modal-toggle {
+      margin-top: 12px;
+      background: none;
+      border: none;
+      color: #818cf8;
+      font-size: 12px;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="hud">
+    <div class="stat-box">
+      <span class="stat-label">SCORE</span>
+      <span id="score-el" class="stat-value">0</span>
+      <div><span id="stage-hud-el" class="stage-pill">E01. 새벽 산책 [EASY] · 88 BPM</span></div>
+    </div>
+
+    <div class="progress-wrap">
+      <div class="progress-header">
+        <span id="progress-step-el">0 / 20</span>
+        <span id="progress-pct-el" style="color: #38bdf8;">0%</span>
+      </div>
+      <div class="progress-track">
+        <div id="progress-fill-el" class="progress-fill"></div>
+      </div>
+      <span style="font-size: 11px; font-weight: 800; color: #94a3b8;">COMBO <strong id="combo-el" style="color: #38bdf8;">0</strong></span>
+    </div>
+
+    <div class="stat-box" style="align-items: flex-end;">
+      <span class="stat-label">BEST</span>
+      <span id="best-el" class="stat-value" style="color: #f43f5e;">0</span>
+      <button id="hud-auth-btn" class="auth-btn">👤 <span id="hud-auth-text" style="overflow:hidden; text-overflow:ellipsis;">로그인</span></button>
+    </div>
+  </div>
+
+  <canvas id="game-canvas"></canvas>
+
+  <div id="space-prompt" class="space-prompt hidden">
+    <div class="space-box">
+      <div id="space-prompt-title" class="space-box-title">SPACE 또는 화면 터치로 시작하세요</div>
+      <div id="space-prompt-sub" class="space-box-sub">준비가 되면 한 번 눌러주세요</div>
+    </div>
+  </div>
+
+  <div class="hint">PC: SPACE · 모바일: 화면 터치로 시작/재시작 및 박자 입력</div>
+
+  <div id="overlay" class="overlay">
+    <div class="overlay-top-bar">
+      <span id="sync-status-el" style="font-size: 11px; color: #64748b; font-weight: 700;">로컬 저장 모드</span>
+      <button id="overlay-auth-btn" class="auth-btn">👤 <span id="overlay-auth-text" style="overflow:hidden; text-overflow:ellipsis;">로그인</span></button>
+    </div>
+
+    <h1 id="overlay-title" class="title">ORBIT BEAT</h1>
+    <p id="overlay-desc" class="subtitle">
+      총 35곡 (EASY 10 · NORMAL 10 · HARD 10 · EXTREME 5) 중 선택하세요.
+      <br><span class="space-badge">⌨️ SPACE / 📱 터치로 시작 대기 &amp; 재시작</span>
+    </p>
+
+    <div id="result-card" class="result-card" style="display: none;">
+      <div class="result-item">
+        <span>PROGRESS</span>
+        <span id="final-progress">0%</span>
+      </div>
+      <div class="result-item">
+        <span>SCORE</span>
+        <span id="final-score">0</span>
+      </div>
+      <div class="result-item">
+        <span>MAX COMBO</span>
+        <span id="final-combo">0</span>
+      </div>
+    </div>
+
+    <div id="diff-bar" class="diff-bar">
+      <button class="diff-btn active" data-diff="EASY">EASY (10)</button>
+      <button class="diff-btn" data-diff="NORMAL">NORMAL (10)</button>
+      <button class="diff-btn" data-diff="HARD">HARD (10)</button>
+      <button class="diff-btn" data-diff="EXTREME">EXTREME (5)</button>
+    </div>
+
+    <div id="stage-list" class="stage-list"></div>
+
+    <button id="start-btn" class="play-btn">READY (SPACE / TAP)</button>
+  </div>
+
+  <div id="auth-modal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="modal-title">플레이어 로그인</h3>
+        <button id="modal-close-btn" class="close-btn">&times;</button>
+      </div>
+      <form id="auth-form">
+        <div class="input-group">
+          <label>이메일 주소</label>
+          <input id="auth-email" type="email" required placeholder="player@email.com" />
+        </div>
+        <div class="input-group">
+          <label>비밀번호 (6자 이상)</label>
+          <input id="auth-password" type="password" required minlength="6" placeholder="비밀번호 입력" />
+        </div>
+        <button type="submit" id="modal-submit-btn" class="modal-submit">로그인하기</button>
+      </form>
+      <button type="button" id="modal-toggle-btn" class="modal-toggle">계정이 없으신가요? 회원가입하기</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import {
+      getAuth,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc
+    } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAKw3lxL0kvVdDToCjU0QpF4JqfKzSe3Ts",
+      authDomain: "rhythm-game-3938d.firebaseapp.com",
+      projectId: "rhythm-game-3938d",
+      storageBucket: "rhythm-game-3938d.firebasestorage.app",
+      messagingSenderId: "591980564628",
+      appId: "1:591980564628:web:bb1abfba7ec338da012481"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const SCALES = {
+      calm: [261.63, 293.66, 329.63, 392.00, 440.00, 523.25],
+      bright: [293.66, 329.63, 369.99, 440.00, 493.88, 587.33],
+      punchy: [329.63, 392.00, 440.00, 493.88, 587.33, 659.25],
+      intense: [277.18, 329.63, 415.30, 554.37, 659.25, 830.61]
+    };
+
+    const PATTERNS = {
+      straight: [{ angle: 0, reverse: false }],
+      stair: [{ angle: 0, reverse: false }, { angle: -90, reverse: false }],
+      zigzag: [{ angle: -60, reverse: false }, { angle: 60, reverse: false }],
+      reverse3: [{ angle: 0, reverse: false }, { angle: 0, reverse: false }, { angle: 0, reverse: true }],
+      twinDash: [{ angle: 0, reverse: false }, { angle: 0, reverse: false }, { angle: -60, reverse: false }, { angle: 0, reverse: false }],
+      triangle: [{ angle: 0, reverse: false }, { angle: -120, reverse: false }, { angle: 120, reverse: false }],
+      crossSwitch: [{ angle: 0, reverse: false }, { angle: -90, reverse: false }, { angle: 0, reverse: true }],
+      wave: [{ angle: -45, reverse: false }, { angle: 0, reverse: false }, { angle: 45, reverse: false }, { angle: 0, reverse: false }],
+      pingpong: [{ angle: 0, reverse: true }, { angle: -60, reverse: true }],
+      spiral: [{ angle: -75, reverse: false }, { angle: 45, reverse: false }, { angle: 0, reverse: true }],
+      overdrive: [{ angle: -60, reverse: false }, { angle: 60, reverse: false }, { angle: 0, reverse: true }, { angle: -90, reverse: false }]
+    };
+
+    const SONGS = [
+      { id: 'e01', title: 'E01. 새벽 산책', difficulty: 'EASY', desc: '여유로운 직선 정박 입문곡', bpm: 88, accelPerSec: 0.7, maxBpm: 155, goalSteps: 20, scoreMult: 0.8, color: '#34d399', scale: SCALES.calm, pattern: PATTERNS.straight },
+      { id: 'e02', title: 'E02. 구름 계단', difficulty: 'EASY', desc: '천천히 오르는 90도 계단 리듬', bpm: 92, accelPerSec: 0.75, maxBpm: 160, goalSteps: 22, scoreMult: 0.8, color: '#4ade80', scale: SCALES.calm, pattern: PATTERNS.stair },
+      { id: 'e03', title: 'E03. 살랑 지그재그', difficulty: 'EASY', desc: '부드럽게 흔들리는 엇박 연습곡', bpm: 94, accelPerSec: 0.8, maxBpm: 165, goalSteps: 22, scoreMult: 0.85, color: '#2dd4bf', scale: SCALES.bright, pattern: PATTERNS.zigzag },
+      { id: 'e04', title: 'E04. 잔잔한 파도', difficulty: 'EASY', desc: '위아래로 가볍게 흐르는 웨이브', bpm: 96, accelPerSec: 0.8, maxBpm: 165, goalSteps: 24, scoreMult: 0.85, color: '#38bdf8', scale: SCALES.calm, pattern: PATTERNS.wave },
+      { id: 'e05', title: 'E05. 느린 반전', difficulty: 'EASY', desc: '3박자마다 방향을 바꾸는 기초 턴', bpm: 95, accelPerSec: 0.85, maxBpm: 170, goalSteps: 24, scoreMult: 0.85, color: '#60a5fa', scale: SCALES.bright, pattern: PATTERNS.reverse3 },
+      { id: 'e06', title: 'E06. 미니 삼각형', difficulty: 'EASY', desc: '차분한 삼각형 궤도 순환', bpm: 98, accelPerSec: 0.9, maxBpm: 175, goalSteps: 24, scoreMult: 0.9, color: '#a3e635', scale: SCALES.bright, pattern: PATTERNS.triangle },
+      { id: 'e07', title: 'E07. 포근한 펄스', difficulty: 'EASY', desc: '정박 2박자 뒤 가벼운 꺾임', bpm: 100, accelPerSec: 0.9, maxBpm: 175, goalSteps: 26, scoreMult: 0.9, color: '#5eead4', scale: SCALES.calm, pattern: PATTERNS.twinDash },
+      { id: 'e08', title: 'E08. 봄바람 스텝', difficulty: 'EASY', desc: '리듬감을 잡기 좋은 계단 패턴', bpm: 102, accelPerSec: 0.95, maxBpm: 180, goalSteps: 26, scoreMult: 0.9, color: '#86efac', scale: SCALES.bright, pattern: PATTERNS.stair },
+      { id: 'e09', title: 'E09. 해변 드라이브', difficulty: 'EASY', desc: '일정한 박자로 이어지는 순항곡', bpm: 104, accelPerSec: 1.0, maxBpm: 185, goalSteps: 28, scoreMult: 0.95, color: '#7dd3fc', scale: SCALES.calm, pattern: PATTERNS.straight },
+      { id: 'e10', title: 'E10. 노을빛 루프', difficulty: 'EASY', desc: '이지 난이도 마무리 트랙', bpm: 106, accelPerSec: 1.05, maxBpm: 190, goalSteps: 28, scoreMult: 0.95, color: '#6ee7b7', scale: SCALES.bright, pattern: PATTERNS.wave },
+
+      { id: 'n01', title: 'N01. 네온 스트라이드', difficulty: 'NORMAL', desc: '표준 속도의 직선 정박 트랙', bpm: 112, accelPerSec: 1.3, maxBpm: 225, goalSteps: 30, scoreMult: 1.0, color: '#38bdf8', scale: SCALES.calm, pattern: PATTERNS.straight },
+      { id: 'n02', title: 'N02. 스카이 스텝', difficulty: 'NORMAL', desc: '90도 계단이 일정하게 이어지는 곡', bpm: 116, accelPerSec: 1.35, maxBpm: 230, goalSteps: 32, scoreMult: 1.0, color: '#60a5fa', scale: SCALES.bright, pattern: PATTERNS.stair },
+      { id: 'n03', title: 'N03. 지그재그 펄스', difficulty: 'NORMAL', desc: '경쾌한 엇박 루프 노멀 트랙', bpm: 120, accelPerSec: 1.45, maxBpm: 235, goalSteps: 34, scoreMult: 1.05, color: '#a78bfa', scale: SCALES.punchy, pattern: PATTERNS.zigzag },
+      { id: 'n04', title: 'N04. 미러 리버스', difficulty: 'NORMAL', desc: '3박자마다 회전 방향이 반전(↺)', bpm: 122, accelPerSec: 1.5, maxBpm: 240, goalSteps: 36, scoreMult: 1.05, color: '#fbbf24', scale: SCALES.bright, pattern: PATTERNS.reverse3 },
+      { id: 'n05', title: 'N05. 트윈 대시', difficulty: 'NORMAL', desc: '정박 2박자 뒤 꺾임이 이어지는 곡', bpm: 126, accelPerSec: 1.6, maxBpm: 245, goalSteps: 38, scoreMult: 1.1, color: '#f472b6', scale: SCALES.punchy, pattern: PATTERNS.twinDash },
+      { id: 'n06', title: 'N06. 트라이앵글 왈츠', difficulty: 'NORMAL', desc: '삼각형 궤적의 리드미컬 루프', bpm: 124, accelPerSec: 1.55, maxBpm: 240, goalSteps: 38, scoreMult: 1.1, color: '#34d399', scale: SCALES.punchy, pattern: PATTERNS.triangle },
+      { id: 'n07', title: 'N07. 크로스 스위치', difficulty: 'NORMAL', desc: '계단과 회전 반전이 섞인 패턴', bpm: 128, accelPerSec: 1.65, maxBpm: 250, goalSteps: 40, scoreMult: 1.15, color: '#fb923c', scale: SCALES.bright, pattern: PATTERNS.crossSwitch },
+      { id: 'n08', title: 'N08. 웨이브 드리프트', difficulty: 'NORMAL', desc: '파도처럼 흐르는 노멀 웨이브', bpm: 130, accelPerSec: 1.7, maxBpm: 250, goalSteps: 40, scoreMult: 1.15, color: '#2dd4bf', scale: SCALES.punchy, pattern: PATTERNS.wave },
+      { id: 'n09', title: 'N09. 하이퍼 핑퐁', difficulty: 'NORMAL', desc: '연속 반전(↺)으로 튕기는 리듬', bpm: 132, accelPerSec: 1.8, maxBpm: 255, goalSteps: 42, scoreMult: 1.2, color: '#e879f9', scale: SCALES.punchy, pattern: PATTERNS.pingpong },
+      { id: 'n10', title: 'N10. 시티라이트 크루즈', difficulty: 'NORMAL', desc: '노멀 난이도 하이라이트 트랙', bpm: 135, accelPerSec: 1.85, maxBpm: 260, goalSteps: 44, scoreMult: 1.2, color: '#818cf8', scale: SCALES.intense, pattern: PATTERNS.spiral },
+
+      { id: 'h01', title: 'H01. 크림슨 대시', difficulty: 'HARD', desc: '빠른 BPM으로 시작하는 꺾임 트랙', bpm: 138, accelPerSec: 1.95, maxBpm: 275, goalSteps: 44, scoreMult: 1.3, color: '#fb7185', scale: SCALES.punchy, pattern: PATTERNS.twinDash },
+      { id: 'h02', title: 'H02. 볼트 스텝', difficulty: 'HARD', desc: '빠른 90도 계단 가속 스테이지', bpm: 142, accelPerSec: 2.0, maxBpm: 280, goalSteps: 46, scoreMult: 1.3, color: '#f59e0b', scale: SCALES.intense, pattern: PATTERNS.stair },
+      { id: 'h03', title: 'H03. 사이버 지그재그', difficulty: 'HARD', desc: '가파른 엇박 연타가 이어지는 곡', bpm: 144, accelPerSec: 2.1, maxBpm: 285, goalSteps: 48, scoreMult: 1.35, color: '#c084fc', scale: SCALES.intense, pattern: PATTERNS.zigzag },
+      { id: 'h04', title: 'H04. 리버스 볼텍스', difficulty: 'HARD', desc: '회전 반전과 가속이 맞물리는 트랙', bpm: 146, accelPerSec: 2.15, maxBpm: 285, goalSteps: 48, scoreMult: 1.35, color: '#facc15', scale: SCALES.punchy, pattern: PATTERNS.reverse3 },
+      { id: 'h05', title: 'H05. 프리즘 트라이앵글', difficulty: 'HARD', desc: '빠른 삼각형 회전 순환 패턴', bpm: 148, accelPerSec: 2.2, maxBpm: 290, goalSteps: 50, scoreMult: 1.4, color: '#4ade80', scale: SCALES.intense, pattern: PATTERNS.triangle },
+      { id: 'h06', title: 'H06. 스위처블 엣지', difficulty: 'HARD', desc: '계단과 반전이 연속 등장하는 곡', bpm: 150, accelPerSec: 2.25, maxBpm: 295, goalSteps: 50, scoreMult: 1.4, color: '#fb923c', scale: SCALES.intense, pattern: PATTERNS.crossSwitch },
+      { id: 'h07', title: 'H07. 핑퐁 퓨리', difficulty: 'HARD', desc: '쉴 새 없이 방향이 바뀌는 핑퐁', bpm: 152, accelPerSec: 2.35, maxBpm: 300, goalSteps: 52, scoreMult: 1.45, color: '#f472b6', scale: SCALES.intense, pattern: PATTERNS.pingpong },
+      { id: 'h08', title: 'H08. 옵시디언 스파이럴', difficulty: 'HARD', desc: '급격한 각도 변화와 빠른 가속', bpm: 155, accelPerSec: 2.4, maxBpm: 300, goalSteps: 54, scoreMult: 1.5, color: '#f43f5e', scale: SCALES.intense, pattern: PATTERNS.spiral },
+      { id: 'h09', title: 'H09. 선더 웨이브', difficulty: 'HARD', desc: '고속 파도 궤적을 버텨내는 트랙', bpm: 158, accelPerSec: 2.45, maxBpm: 305, goalSteps: 54, scoreMult: 1.5, color: '#38bdf8', scale: SCALES.intense, pattern: PATTERNS.wave },
+      { id: 'h10', title: 'H10. 하드코어 오버드라이브', difficulty: 'HARD', desc: '하드 난이도 최상위 관문 트랙', bpm: 162, accelPerSec: 2.55, maxBpm: 310, goalSteps: 56, scoreMult: 1.55, color: '#eab308', scale: SCALES.intense, pattern: PATTERNS.overdrive },
+
+      { id: 'x01', title: 'X01. 아포칼립스 핑퐁', difficulty: 'EXTREME', desc: '초고속 연속 반전 익스트림 1번', bpm: 166, accelPerSec: 2.7, maxBpm: 325, goalSteps: 56, scoreMult: 1.7, color: '#f43f5e', scale: SCALES.intense, pattern: PATTERNS.pingpong },
+      { id: 'x02', title: 'X02. 마그마 스파이럴', difficulty: 'EXTREME', desc: '극한의 가속과 급회전 나선 트랙', bpm: 170, accelPerSec: 2.85, maxBpm: 330, goalSteps: 58, scoreMult: 1.75, color: '#ff4d6d', scale: SCALES.intense, pattern: PATTERNS.spiral },
+      { id: 'x03', title: 'X03. 레드라인 대시', difficulty: 'EXTREME', desc: '한계 BPM까지 치솟는 연타 트랙', bpm: 174, accelPerSec: 2.95, maxBpm: 335, goalSteps: 60, scoreMult: 1.8, color: '#ff2a55', scale: SCALES.intense, pattern: PATTERNS.twinDash },
+      { id: 'x04', title: 'X04. 싱귤래리티 스위치', difficulty: 'EXTREME', desc: '순간의 실수도 허용하지 않는 패턴', bpm: 178, accelPerSec: 3.1, maxBpm: 340, goalSteps: 62, scoreMult: 1.9, color: '#e11d48', scale: SCALES.intense, pattern: PATTERNS.crossSwitch },
+      { id: 'x05', title: 'X05. 오메가 피날레', difficulty: 'EXTREME', desc: '35곡 전체의 정점을 찍는 최종 보스곡', bpm: 185, accelPerSec: 3.3, maxBpm: 350, goalSteps: 66, scoreMult: 2.0, color: '#facc15', scale: SCALES.intense, pattern: PATTERNS.overdrive }
+    ];
+
+    let selectedDiffKey = 'EASY';
+    let selectedSongId = SONGS[0].id;
+    let gamePhase = 'menu';
+    let currentUser = null;
+    let playerRecords = {};
+
+    function getFilteredSongs() {
+      return SONGS.filter(s => s.difficulty === selectedDiffKey);
+    }
+
+    function getActiveSong() {
+      return SONGS.find(s => s.id === selectedSongId) || SONGS[0];
+    }
+
+    function getStageRecord(songId) {
+      return playerRecords[songId] || { bestScore: 0, maxProgress: 0, cleared: false };
+    }
+
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+
+    const scoreEl = document.getElementById('score-el');
+    const comboEl = document.getElementById('combo-el');
+    const bestEl = document.getElementById('best-el');
+    const stageHudEl = document.getElementById('stage-hud-el');
+    const progressStepEl = document.getElementById('progress-step-el');
+    const progressPctEl = document.getElementById('progress-pct-el');
+    const progressFillEl = document.getElementById('progress-fill-el');
+    const spacePrompt = document.getElementById('space-prompt');
+    const spacePromptTitle = document.getElementById('space-prompt-title');
+    const spacePromptSub = document.getElementById('space-prompt-sub');
+    const overlay = document.getElementById('overlay');
+    const overlayTitle = document.getElementById('overlay-title');
+    const overlayDesc = document.getElementById('overlay-desc');
+    const resultCard = document.getElementById('result-card');
+    const stageListEl = document.getElementById('stage-list');
+    const startBtn = document.getElementById('start-btn');
+    const syncStatusEl = document.getElementById('sync-status-el');
+
+    function loadLocalRecords() {
+      try {
+        const raw = localStorage.getItem('orbit_beat_35songs_records');
+        playerRecords = raw ? JSON.parse(raw) : {};
+      } catch {
+        playerRecords = {};
+      }
+    }
+
+    function saveLocalRecords() {
+      localStorage.setItem('orbit_beat_35songs_records', JSON.stringify(playerRecords));
+    }
+
+    async function loadCloudRecords(uid) {
+      syncStatusEl.textContent = '클라우드 기록 불러오는 중...';
+      try {
+        const docRef = doc(db, 'orbit_beat_records', uid);
+        const snap = await getDoc(docRef);
+        if (snap.exists() && snap.data().songs35) {
+          playerRecords = snap.data().songs35;
+        } else {
+          playerRecords = {};
+        }
+        syncStatusEl.textContent = '☁️ 클라우드 동기화 완료';
+        syncStatusEl.style.color = '#34d399';
+      } catch (err) {
+        console.error('클라우드 기록 로드 실패:', err);
+        syncStatusEl.textContent = '⚠️ 클라우드 연결 오류 (로컬 모드)';
+        syncStatusEl.style.color = '#fbbf24';
+      }
+      refreshStageUI();
+    }
+
+    async function saveStageResult(songId, runScore, runProgress, isCleared) {
+      const prev = getStageRecord(songId);
+      const updated = {
+        bestScore: Math.max(prev.bestScore || 0, runScore),
+        maxProgress: Math.max(prev.maxProgress || 0, runProgress),
+        cleared: Boolean(prev.cleared || isCleared)
+      };
+      playerRecords[songId] = updated;
+
+      if (currentUser) {
+        syncStatusEl.textContent = '클라우드에 기록 저장 중...';
+        try {
+          await setDoc(doc(db, 'orbit_beat_records', currentUser.uid), {
+            email: currentUser.email,
+            songs35: playerRecords,
+            updatedAt: new Date().toISOString()
+          }, { merge: true });
+          syncStatusEl.textContent = '☁️ 클라우드에 기록 저장됨';
+          syncStatusEl.style.color = '#34d399';
+        } catch (err) {
+          console.error('클라우드 저장 실패:', err);
+          syncStatusEl.textContent = '⚠️ 클라우드 저장 실패';
+          syncStatusEl.style.color = '#f43f5e';
+        }
+      } else {
+        saveLocalRecords();
+      }
+      refreshStageUI();
+    }
+
+    function refreshStageUI() {
+      const song = getActiveSong();
+      bestEl.textContent = getStageRecord(song.id).bestScore;
+      renderStageButtons();
+      if (gamePhase !== 'playing') {
+        stageHudEl.textContent = `${song.title} [${song.difficulty}] · ${song.bpm} BPM`;
+        progressStepEl.textContent = `0 / ${song.goalSteps}`;
+        progressPctEl.textContent = '0%';
+        progressFillEl.style.width = '0%';
+        nodes = buildStageNodes(song);
+        syncOrbitToCurrentPivot();
+      }
+    }
+
+    function renderStageButtons() {
+      const list = getFilteredSongs();
+      stageListEl.innerHTML = list.map(song => {
+        const rec = getStageRecord(song.id);
+        const pct = rec.cleared ? 100 : (rec.maxProgress || 0);
+        return `
+          <button class="stage-btn ${song.id === selectedSongId ? 'active' : ''} ${rec.cleared ? 'cleared' : ''}" data-id="${song.id}">
+            <div>
+              <span class="stage-info-title">
+                ${song.title}
+                ${rec.cleared ? '<span class="clear-badge">CLEAR ✓</span>' : ''}
+              </span>
+              <span class="stage-info-desc">${song.desc} · ${song.goalSteps}박자</span>
+            </div>
+            <div class="stage-meta">
+              <span class="stage-bpm">${song.bpm} BPM~</span>
+              <span class="stage-prog-text ${rec.cleared ? 'done' : ''}">진척도 ${pct}% · ${rec.bestScore}점</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      stageListEl.querySelectorAll('.stage-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          initAudio();
+          selectedSongId = btn.dataset.id;
+          refreshStageUI();
+        });
+      });
+    }
+
+    document.querySelectorAll('.diff-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        initAudio();
+        selectedDiffKey = btn.dataset.diff;
+        document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const list = getFilteredSongs();
+        if (!list.some(s => s.id === selectedSongId) && list.length > 0) {
+          selectedSongId = list[0].id;
+        }
+        refreshStageUI();
+      });
+    });
+
+    onAuthStateChanged(auth, async (user) => {
+      currentUser = user;
+      const hudBtn = document.getElementById('hud-auth-btn');
+      const ovBtn = document.getElementById('overlay-auth-btn');
+      const hudText = document.getElementById('hud-auth-text');
+      const ovText = document.getElementById('overlay-auth-text');
+
+      if (user) {
+        const shortName = user.email.split('@')[0];
+        hudText.textContent = shortName;
+        ovText.textContent = shortName;
+        hudBtn.classList.add('logged-in');
+        ovBtn.classList.add('logged-in');
+        await loadCloudRecords(user.uid);
+      } else {
+        hudText.textContent = '로그인';
+        ovText.textContent = '로그인';
+        hudBtn.classList.remove('logged-in');
+        ovBtn.classList.remove('logged-in');
+        syncStatusEl.textContent = '게스트 모드 (로그인 시 기록 영구 보존)';
+        syncStatusEl.style.color = '#94a3b8';
+        loadLocalRecords();
+        refreshStageUI();
+      }
+    });
+
+    const authModal = document.getElementById('auth-modal');
+    const modalTitle = document.getElementById('modal-title');
+    const modalSubmitBtn = document.getElementById('modal-submit-btn');
+    const modalToggleBtn = document.getElementById('modal-toggle-btn');
+    let isSignUp = false;
+
+    function openAuthModal(signUpMode = false) {
+      isSignUp = signUpMode;
+      modalTitle.textContent = isSignUp ? '플레이어 회원가입' : '플레이어 로그인';
+      modalSubmitBtn.textContent = isSignUp ? '가입하고 시작하기' : '로그인하기';
+      modalToggleBtn.textContent = isSignUp ? '이미 계정이 있으신가요? 로그인하기' : '계정이 없으신가요? 회원가입하기';
+      authModal.classList.remove('hidden');
+    }
+
+    function handleAuthButtonClick(e) {
+      e.stopPropagation();
+      if (gamePhase === 'playing') return;
+      if (currentUser) {
+        if (confirm(`${currentUser.email} 계정에서 로그아웃 하시겠습니까?`)) {
+          signOut(auth);
+        }
+      } else {
+        openAuthModal(false);
+      }
+    }
+
+    document.getElementById('hud-auth-btn').addEventListener('click', handleAuthButtonClick);
+    document.getElementById('overlay-auth-btn').addEventListener('click', handleAuthButtonClick);
+    document.getElementById('modal-close-btn').addEventListener('click', () => authModal.classList.add('hidden'));
+    modalToggleBtn.addEventListener('click', () => openAuthModal(!isSignUp));
+
+    document.getElementById('auth-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('auth-email').value.trim();
+      const pw = document.getElementById('auth-password').value.trim();
+      try {
+        if (isSignUp) {
+          await createUserWithEmailAndPassword(auth, email, pw);
+          alert('회원가입 완료! 이제 클리어 기록이 안전하게 저장됩니다.');
+        } else {
+          await signInWithEmailAndPassword(auth, email, pw);
+        }
+        authModal.classList.add('hidden');
+        document.getElementById('auth-form').reset();
+      } catch (err) {
+        alert('인증 오류: ' + err.message);
+      }
+    });
+
+    let width = 0, height = 0, dpr = 1;
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    let audioCtx = null;
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playBeatSound(step, quality = 'PERFECT') {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const song = getActiveSong();
+
+      const kickOsc = audioCtx.createOscillator();
+      const kickGain = audioCtx.createGain();
+      kickOsc.type = 'sine';
+      if (step % 2 === 0) {
+        kickOsc.frequency.setValueAtTime(145, now);
+        kickOsc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+        kickGain.gain.setValueAtTime(0.45, now);
+        kickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      } else {
+        kickOsc.frequency.setValueAtTime(265, now);
+        kickOsc.frequency.exponentialRampToValueAtTime(92, now + 0.1);
+        kickGain.gain.setValueAtTime(0.28, now);
+        kickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      }
+      kickOsc.connect(kickGain);
+      kickGain.connect(audioCtx.destination);
+      kickOsc.start(now);
+      kickOsc.stop(now + 0.17);
+
+      const scale = song.scale;
+      const freq = scale[step % Math.max(song.pattern.length, 3) % scale.length];
+
+      const synthOsc = audioCtx.createOscillator();
+      const synthGain = audioCtx.createGain();
+      synthOsc.type = quality === 'PERFECT' ? 'triangle' : 'sine';
+      synthOsc.frequency.setValueAtTime(freq, now);
+      synthGain.gain.setValueAtTime(quality === 'PERFECT' ? 0.22 : 0.13, now);
+      synthGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      synthOsc.connect(synthGain);
+      synthGain.connect(audioCtx.destination);
+      synthOsc.start(now);
+      synthOsc.stop(now + 0.24);
+    }
+
+    function playClearFanfare() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const chord = [523.25, 659.25, 783.99, 1046.50];
+      chord.forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+        gain.gain.setValueAtTime(0.25, now + idx * 0.09);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.65);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + idx * 0.09);
+        osc.stop(now + idx * 0.09 + 0.68);
+      });
+    }
+
+    function playMissSound() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(110, now);
+      osc.frequency.linearRampToValueAtTime(55, now + 0.35);
+      gain.gain.setValueAtTime(0.3, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.38);
+    }
+
+    let currentBpm = 88;
+    let score = 0;
+    let combo = 0;
+    let maxCombo = 0;
+
+    const ORBIT_RADIUS = 86;
+    const NODE_RADIUS = 20;
+    let nodes = [];
+    let pivotIndex = 0;
+    let orbitAngle = 0;
+    let direction = 1;
+    let travelSinceTarget = 0;
+    let lastTime = 0;
+    let lastDisplayedBpm = 0;
+
+    let camX = 0, camY = 0;
+    let shakeTime = 0;
+    let beatPulse = 0;
+    let particles = [];
+    let floatingTexts = [];
+    let trail = [];
+
+    function normalizeAngle(a) {
+      while (a > Math.PI) a -= Math.PI * 2;
+      while (a < -Math.PI) a += Math.PI * 2;
+      return a;
+    }
+
+    function buildStageNodes(song) {
+      const list = [{ x: 0, y: 0, reverse: false, passed: true, isGoal: false }];
+      for (let stepIdx = 0; stepIdx < song.goalSteps; stepIdx++) {
+        const prev = list[list.length - 1];
+        const stepSpec = song.pattern[stepIdx % song.pattern.length];
+        const rad = (stepSpec.angle * Math.PI) / 180;
+        list.push({
+          x: prev.x + Math.cos(rad) * ORBIT_RADIUS,
+          y: prev.y + Math.sin(rad) * ORBIT_RADIUS,
+          reverse: stepSpec.reverse,
+          passed: false,
+          isGoal: stepIdx === song.goalSteps - 1
+        });
+      }
+      return list;
+    }
+
+    function syncOrbitToCurrentPivot() {
+      const pivot = nodes[pivotIndex];
+      const target = nodes[pivotIndex + 1];
+      if (!pivot || !target) return;
+      const targetAngle = Math.atan2(target.y - pivot.y, target.x - pivot.x);
+      orbitAngle = normalizeAngle(targetAngle - direction * 2.4);
+      travelSinceTarget = 0;
+    }
+
+    function enterWaitingState(isRetryMode = false) {
+      initAudio();
+      const song = getActiveSong();
+      currentBpm = song.bpm;
+      lastDisplayedBpm = 0;
+      score = 0;
+      combo = 0;
+      maxCombo = 0;
+      pivotIndex = 0;
+      direction = 1;
+      particles = [];
+      floatingTexts = [];
+      trail = [];
+
+      nodes = buildStageNodes(song);
+      syncOrbitToCurrentPivot();
+
+      camX = nodes[0].x;
+      camY = nodes[0].y;
+
+      updateHUD(true);
+      gamePhase = 'waiting';
+      lastTime = performance.now();
+      overlay.classList.add('hidden');
+      spacePrompt.classList.remove('hidden');
+      spacePromptTitle.textContent = isRetryMode
+        ? 'SPACE 또는 터치로 다시 시작하세요'
+        : 'SPACE 또는 터치로 시작하세요';
+      spacePromptSub.textContent = `${song.title} [${song.difficulty}] · ${song.bpm} BPM`;
+    }
+
+    function startGameplayFromSpace() {
+      initAudio();
+      gamePhase = 'playing';
+      lastTime = performance.now();
+      spacePrompt.classList.add('hidden');
+      playBeatSound(0, 'PERFECT');
+      beatPulse = 1;
+    }
+
+    function updateBpmHud() {
+      const song = getActiveSong();
+      const roundedBpm = Math.round(currentBpm);
+      if (roundedBpm !== lastDisplayedBpm) {
+        lastDisplayedBpm = roundedBpm;
+        stageHudEl.textContent = `${song.title} [${song.difficulty}] · ${roundedBpm} BPM`;
+        if (roundedBpm >= song.bpm + 25) {
+          stageHudEl.classList.add('fast');
+        } else {
+          stageHudEl.classList.remove('fast');
+        }
+      }
+    }
+
+    function updateHUD(forceBpm = false) {
+      const song = getActiveSong();
+      const pct = Math.min(100, Math.round((pivotIndex / song.goalSteps) * 100));
+
+      scoreEl.textContent = score;
+      comboEl.textContent = combo;
+      progressStepEl.textContent = `${pivotIndex} / ${song.goalSteps}`;
+      progressPctEl.textContent = `${pct}%`;
+      progressFillEl.style.width = `${pct}%`;
+
+      if (forceBpm) lastDisplayedBpm = 0;
+      updateBpmHud();
+
+      const recBest = getStageRecord(song.id).bestScore;
+      bestEl.textContent = Math.max(recBest, score);
+    }
+
+    function spawnParticles(x, y, color, count = 16) {
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + Math.random() * 0.3;
+        const speed = 2.5 + Math.random() * 4.5;
+        particles.push({
+          x, y,
+          vx: Math.cos(ang) * speed,
+          vy: Math.sin(ang) * speed,
+          life: 1,
+          color,
+          size: 3 + Math.random() * 3
+        });
+      }
+    }
+
+    function spawnFloatingText(x, y, text, color) {
+      floatingTexts.push({ x, y: y - 24, text, color, life: 1 });
+    }
+
+    function handleTap() {
+      if (gamePhase !== 'playing') return;
+
+      const song = getActiveSong();
+      const pivot = nodes[pivotIndex];
+      const target = nodes[pivotIndex + 1];
+      if (!pivot || !target) return;
+
+      const targetAngle = Math.atan2(target.y - pivot.y, target.x - pivot.x);
+      const diff = Math.abs(normalizeAngle(orbitAngle - targetAngle));
+
+      const speedFactor = Math.min(1.35, Math.max(1.0, currentBpm / 130));
+      const PERFECT_WINDOW = 0.30 * speedFactor;
+      const GOOD_WINDOW = 0.64 * speedFactor;
+
+      if (diff <= GOOD_WINDOW) {
+        const isPerfect = diff <= PERFECT_WINDOW;
+        const quality = isPerfect ? 'PERFECT' : 'GOOD';
+        const color = isPerfect ? song.color : '#a3e635';
+
+        combo++;
+        if (combo > maxCombo) maxCombo = combo;
+
+        const basePts = (isPerfect ? 100 : 60) + Math.min(combo * 5, 150);
+        const gained = Math.round(basePts * song.scoreMult);
+        score += gained;
+
+        target.passed = true;
+        pivotIndex++;
+        updateHUD();
+
+        if (pivotIndex >= song.goalSteps) {
+          triggerStageClear(target);
+          return;
+        }
+
+        playBeatSound(pivotIndex, quality);
+        beatPulse = 1;
+        shakeTime = isPerfect ? 0.08 : 0.04;
+        spawnParticles(target.x, target.y, color, isPerfect ? 20 : 12);
+        spawnFloatingText(target.x, target.y, isPerfect ? 'PERFECT!' : 'GOOD', color);
+
+        if (target.reverse) {
+          direction *= -1;
+        }
+
+        const nextPivot = nodes[pivotIndex];
+        const nextTarget = nodes[pivotIndex + 1];
+        if (nextPivot && nextTarget) {
+          const nextTargetAngle = Math.atan2(nextTarget.y - nextPivot.y, nextTarget.x - nextPivot.x);
+          orbitAngle = normalizeAngle(nextTargetAngle - direction * Math.PI * 1.15);
+          travelSinceTarget = 0;
+        }
+      } else {
+        triggerGameOver('MISS! 박자가 어긋났습니다');
+      }
+    }
+
+    function triggerStageClear(goalNode) {
+      gamePhase = 'menu';
+      spacePrompt.classList.add('hidden');
+      playClearFanfare();
+      shakeTime = 0.18;
+      spawnParticles(goalNode.x, goalNode.y, '#34d399', 42);
+      spawnFloatingText(goalNode.x, goalNode.y, 'STAGE CLEAR!', '#34d399');
+
+      const song = getActiveSong();
+      const clearBonus = Math.round(1000 * song.scoreMult);
+      score += clearBonus;
+      updateHUD();
+
+      saveStageResult(song.id, score, 100, true);
+
+      document.getElementById('final-progress').textContent = '100%';
+      document.getElementById('final-progress').style.color = '#34d399';
+      document.getElementById('final-score').textContent = score;
+      document.getElementById('final-combo').textContent = maxCombo;
+
+      overlayTitle.textContent = 'STAGE CLEAR!';
+      overlayTitle.classList.add('clear-title');
+      overlayDesc.innerHTML = `${song.title} [${song.difficulty}] 클리어! (+${clearBonus} 보너스)<br><span class="space-badge">⌨️ SPACE / 📱 터치로 재시작 대기 진입</span>`;
+      resultCard.style.display = 'grid';
+      startBtn.textContent = 'READY (SPACE / TAP)';
+
+      setTimeout(() => {
+        overlay.classList.remove('hidden');
+      }, 450);
+    }
+
+    function triggerGameOver(reason) {
+      gamePhase = 'menu';
+      spacePrompt.classList.add('hidden');
+      playMissSound();
+      shakeTime = 0.25;
+
+      const song = getActiveSong();
+      const pct = Math.min(99, Math.round((pivotIndex / song.goalSteps) * 100));
+
+      const pivot = nodes[pivotIndex] || { x: 0, y: 0 };
+      const satX = pivot.x + Math.cos(orbitAngle) * ORBIT_RADIUS;
+      const satY = pivot.y + Math.sin(orbitAngle) * ORBIT_RADIUS;
+      spawnParticles(satX, satY, '#f43f5e', 28);
+
+      saveStageResult(song.id, score, pct, false);
+
+      document.getElementById('final-progress').textContent = `${pct}%`;
+      document.getElementById('final-progress').style.color = '#f8fafc';
+      document.getElementById('final-score').textContent = score;
+      document.getElementById('final-combo').textContent = maxCombo;
+
+      overlayTitle.textContent = 'GAME OVER';
+      overlayTitle.classList.remove('clear-title');
+      overlayDesc.innerHTML = `${reason}<br><span class="space-badge">⌨️ SPACE / 📱 터치로 재시작 대기 진입</span>`;
+      resultCard.style.display = 'grid';
+      startBtn.textContent = 'RETRY READY (SPACE / TAP)';
+
+      setTimeout(() => {
+        overlay.classList.remove('hidden');
+      }, 320);
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (!authModal.classList.contains('hidden')) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (e.repeat) return;
+        if (gamePhase === 'menu' && !overlay.classList.contains('hidden')) {
+          const isRetry = overlayTitle.textContent === 'GAME OVER';
+          enterWaitingState(isRetry);
+        } else if (gamePhase === 'waiting') {
+          startGameplayFromSpace();
+        } else if (gamePhase === 'playing') {
+          handleTap();
+        }
+      } else if (e.code === 'ArrowUp' || e.code === 'Enter') {
+        if (gamePhase === 'playing') {
+          e.preventDefault();
+          if (!e.repeat) handleTap();
+        }
+      }
+    });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      initAudio();
+      if (gamePhase === 'waiting') {
+        startGameplayFromSpace();
+      } else if (gamePhase === 'playing') {
+        handleTap();
+      }
+    });
+
+    spacePrompt.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      initAudio();
+      if (gamePhase === 'waiting') {
+        startGameplayFromSpace();
+      }
+    });
+
+    startBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      initAudio();
+      const isRetry = overlayTitle.textContent === 'GAME OVER';
+      enterWaitingState(isRetry);
+    });
+
+    loadLocalRecords();
+    refreshStageUI();
+
+    function loop(now) {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      const song = getActiveSong();
+
+      if (gamePhase === 'playing') {
+        currentBpm = Math.min(currentBpm + song.accelPerSec * dt, song.maxBpm);
+        updateBpmHud();
+
+        const angularSpeed = (Math.PI * currentBpm) / 60;
+        const deltaAngle = angularSpeed * dt;
+        orbitAngle = normalizeAngle(orbitAngle + deltaAngle * direction);
+        travelSinceTarget += deltaAngle;
+
+        const speedFactor = Math.min(1.35, Math.max(1.0, currentBpm / 130));
+        const lateLimit = 0.72 * speedFactor;
+        if (travelSinceTarget > Math.PI * 1.15 + lateLimit) {
+          triggerGameOver('TOO LATE! 타이밍을 놓쳤습니다');
+        }
+      } else if (gamePhase === 'menu') {
+        orbitAngle = normalizeAngle(orbitAngle + 1.4 * dt);
+      }
+
+      const activePivot = nodes[pivotIndex] || { x: 0, y: 0 };
+      const nextTarget = nodes[pivotIndex + 1] || activePivot;
+      const focusX = activePivot.x * 0.65 + nextTarget.x * 0.35;
+      const focusY = activePivot.y * 0.65 + nextTarget.y * 0.35;
+      camX += (focusX - camX) * 8 * dt;
+      camY += (focusY - camY) * 8 * dt;
+
+      beatPulse = Math.max(0, beatPulse - dt * 3.5);
+      shakeTime = Math.max(0, shakeTime - dt);
+
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(0, 0, width, height);
+
+      const bgRadius = 140 + beatPulse * 28;
+      const grad = ctx.createRadialGradient(width / 2, height / 2, 10, width / 2, height / 2, bgRadius * 2);
+      grad.addColorStop(0, `rgba(99, 102, 241, ${0.12 + beatPulse * 0.12})`);
+      grad.addColorStop(1, 'rgba(9, 13, 22, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.save();
+      const shakeX = shakeTime > 0 ? (Math.random() - 0.5) * 12 : 0;
+      const shakeY = shakeTime > 0 ? (Math.random() - 0.5) * 12 : 0;
+      ctx.translate(width / 2 - camX + shakeX, height / 2 - camY + shakeY);
+
+      const startDraw = Math.max(0, pivotIndex - 4);
+      const endDraw = Math.min(nodes.length - 1, pivotIndex + 10);
+
+      for (let i = startDraw; i < endDraw; i++) {
+        const a = nodes[i];
+        const b = nodes[i + 1];
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.lineWidth = i === pivotIndex ? 5 : 3;
+        ctx.strokeStyle = i < pivotIndex
+          ? 'rgba(148, 163, 184, 0.2)'
+          : i === pivotIndex
+            ? 'rgba(99, 102, 241, 0.7)'
+            : 'rgba(148, 163, 184, 0.18)';
+        ctx.stroke();
+      }
+
+      ctx.beginPath();
+      ctx.arc(activePivot.x, activePivot.y, ORBIT_RADIUS, 0, Math.PI * 2);
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      for (let i = startDraw; i <= endDraw; i++) {
+        const node = nodes[i];
+        const isNextTarget = i === pivotIndex + 1;
+
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, isNextTarget ? NODE_RADIUS + beatPulse * 4 : NODE_RADIUS - 2, 0, Math.PI * 2);
+
+        if (node.passed) {
+          ctx.fillStyle = '#1e293b';
+          ctx.fill();
+        } else if (node.isGoal) {
+          ctx.fillStyle = 'rgba(52, 211, 153, 0.28)';
+          ctx.fill();
+          ctx.lineWidth = 3.5;
+          ctx.strokeStyle = '#34d399';
+          ctx.stroke();
+        } else if (isNextTarget) {
+          ctx.fillStyle = node.reverse ? 'rgba(245, 158, 11, 0.25)' : 'rgba(56, 189, 248, 0.22)';
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = node.reverse ? '#fbbf24' : song.color;
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = '#0f172a';
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = node.reverse ? 'rgba(251, 191, 36, 0.5)' : 'rgba(148, 163, 184, 0.35)';
+          ctx.stroke();
+        }
+
+        if (node.isGoal && !node.passed) {
+          ctx.fillStyle = '#34d399';
+          ctx.font = 'bold 12px Pretendard, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('🏁', node.x, node.y);
+        } else if (node.reverse && !node.passed) {
+          ctx.fillStyle = '#fbbf24';
+          ctx.font = 'bold 12px Pretendard, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('↺', node.x, node.y);
+        }
+      }
+
+      const satX = activePivot.x + Math.cos(orbitAngle) * ORBIT_RADIUS;
+      const satY = activePivot.y + Math.sin(orbitAngle) * ORBIT_RADIUS;
+
+      trail.push({ x: satX, y: satY });
+      if (trail.length > 14) trail.shift();
+      trail.forEach((t, idx) => {
+        const ratio = idx / trail.length;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, 12 * ratio, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(56, 189, 248, ${ratio * 0.28})`;
+        ctx.fill();
+      });
+
+      ctx.beginPath();
+      ctx.moveTo(activePivot.x, activePivot.y);
+      ctx.lineTo(satX, satY);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.55)';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(activePivot.x, activePivot.y, 14 + beatPulse * 2, 0, Math.PI * 2);
+      ctx.fillStyle = '#f43f5e';
+      ctx.shadowColor = '#f43f5e';
+      ctx.shadowBlur = 18;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      ctx.beginPath();
+      ctx.arc(satX, satY, 14, 0, Math.PI * 2);
+      ctx.fillStyle = song.color;
+      ctx.shadowColor = song.color;
+      ctx.shadowBlur = 18;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vx *= 0.94;
+        p.vy *= 0.94;
+        p.life -= dt * 2.4;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = p.life;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 32 * dt;
+        ft.life -= dt * 1.8;
+        if (ft.life <= 0) {
+          floatingTexts.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = ft.life;
+        ctx.font = '800 15px Pretendard, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+      requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
